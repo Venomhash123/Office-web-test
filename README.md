@@ -111,3 +111,13 @@ Special thanks to the following projects that made this possible:
 <p align="center">
   Built with ❤️ for a better office experience.
 </p>
+
+## 📱 Android app (offline APK)
+
+The folder `android/` wraps this site in a WebView and bundles everything (site, ONLYOFFICE editors, x2t converter) inside the APK, so it works fully offline on Android 7.0+.
+
+- Build: GitHub → **Actions** → **Build Android APK** → **Run workflow**. Download the artifact `Office-web-debug-apk`.
+- The APK is large (hundreds of MB) because it contains the whole editor.
+- On older phones update **Android System WebView** (Play Store) first; the editor needs a modern WebView.
+- Press the phone's **Menu** key (or open it from the in-app dialog) to switch between the phone layout and the desktop ribbon layout.
+- "Download" in the web app opens Android's file saver.

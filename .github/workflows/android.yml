@@ -1,0 +1,113 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      DS_VERSION: "9.3.1"
+      HASH: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/local/lib/node_modules || true
+          docker image prune -af || true
+          df -h /
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      # 1. Build the website (static output) with the same asset root the Dockerfile uses.
+      - name: Build website
+        env:
+          VITE_APP_ROOT: /v${{ env.DS_VERSION }}-${{ env.HASH }}
+        run: |
+          corepack enable
+          corepack prepare pnpm@latest --activate
+          pnpm install --frozen-lockfile
+          pnpm build
+          ls dist/client | head
+
+      # 2. Take the ONLYOFFICE editor files out of the official DocumentServer image.
+      - name: Extract ONLYOFFICE assets
+        run: |
+          docker pull onlyoffice/documentserver:${DS_VERSION}
+          docker run --name ds --entrypoint bash onlyoffice/documentserver:${DS_VERSION} \
+            -c "documentserver-generate-allfonts.sh false"
+          OUT=dist/client/v${DS_VERSION}-${HASH}
+          mkdir -p "$OUT"
+          for d in fonts sdkjs web-apps sdkjs-plugins; do
+            docker cp ds:/var/www/onlyoffice/documentserver/$d "$OUT/$d"
+          done
+          docker rm ds
+          docker image rm -f onlyoffice/documentserver:${DS_VERSION} || true
+          cp "$OUT/web-apps/apps/api/documents/api.js.tpl" "$OUT/web-apps/apps/api/documents/api.js"
+          # Not needed on a phone: pre-gzipped copies, source maps, help pages.
+          find "$OUT" -name '*.gz' -delete
+          find "$OUT" -name '*.map' -delete
+          find "$OUT" -type d -name help -prune -exec rm -rf {} +
+          du -sh "$OUT"
+
+      # 3. The web server sends x2t files brotli-compressed with a Content-Encoding header.
+      #    The Android WebView loader does not, so store them decompressed.
+      - name: Decompress x2t files
+        run: |
+          pip install brotli
+          python3 - << 'PY'
+          import glob, os, brotli
+          for p in glob.glob("dist/client/x2t*/*") + glob.glob("dist/client/x2t*"):
+              if not os.path.isfile(p):
+                  continue
+              if p.endswith(".br"):
+                  os.remove(p)
+                  continue
+              data = open(p, "rb").read()
+              if data[:4] == b"\0asm":
+                  continue
+              try:
+                  out = brotli.decompress(data)
+              except Exception:
+                  continue
+              open(p, "wb").write(out)
+              print("decompressed", p, len(data), "->", len(out))
+          PY
+
+      # 4. Bundle everything into the APK.
+      - name: Copy site into the APK
+        run: |
+          rm -rf android/app/src/main/assets/www
+          mkdir -p android/app/src/main/assets
+          cp -r dist/client android/app/src/main/assets/www
+          du -sh android/app/src/main/assets/www
+
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: "8.2"
+
+      - name: Build APK
+        working-directory: android
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Office-web-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          compression-level: 0

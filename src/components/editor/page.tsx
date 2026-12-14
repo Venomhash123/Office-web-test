@@ -379,7 +379,12 @@ export function EditorPage() {
             isDirty.current = false;
           },
         },
-        type: "desktop",
+        // Inside the Android app, default to the phone layout unless the user chose the desktop ribbon.
+        type:
+          /OfficeApk\//.test(navigator.userAgent) &&
+          !(window as unknown as { __officeApkDesktop?: boolean }).__officeApkDesktop
+            ? "mobile"
+            : "desktop",
         width: "100%",
         height: "100%",
       });
