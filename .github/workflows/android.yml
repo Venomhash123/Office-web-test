@@ -50,14 +50,18 @@ jobs:
       - name: Extract ONLYOFFICE assets
         run: |
           docker pull onlyoffice/documentserver:${DS_VERSION}
-          docker run --name ds --entrypoint bash onlyoffice/documentserver:${DS_VERSION} \
-            -c "documentserver-generate-allfonts.sh false"
           OUT=dist/client/v${DS_VERSION}-${HASH}
           mkdir -p "$OUT"
-          for d in fonts sdkjs web-apps sdkjs-plugins; do
-            docker cp ds:/var/www/onlyoffice/documentserver/$d "$OUT/$d"
-          done
-          docker rm ds
+          # Copy inside the container (no owner/permission bits) so odd modes such as fonts/000 do not break the copy.
+          docker run --rm --entrypoint bash -v "$PWD/$OUT":/out onlyoffice/documentserver:${DS_VERSION} -c '
+            documentserver-generate-allfonts.sh false
+            for d in fonts sdkjs web-apps sdkjs-plugins; do
+              cp -r --no-preserve=mode,ownership /var/www/onlyoffice/documentserver/$d /out/$d
+            done
+            chmod -R a+rwX /out
+          '
+          sudo chown -R "$(id -u):$(id -g)" "$OUT"
+          chmod -R u+rwX "$OUT"
           docker image rm -f onlyoffice/documentserver:${DS_VERSION} || true
           cp "$OUT/web-apps/apps/api/documents/api.js.tpl" "$OUT/web-apps/apps/api/documents/api.js"
           # Not needed on a phone: pre-gzipped copies, source maps, help pages.
