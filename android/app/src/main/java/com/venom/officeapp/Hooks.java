@@ -10,10 +10,14 @@ final class Hooks {
         return "(function(){"
                 + "if(window.__officeApkHooked)return;window.__officeApkHooked=true;"
                 + "var desktop=false;try{desktop=AndroidBridge.uiMode()==='desktop';}catch(e){}window.__officeApkDesktop=desktop;"
-                // Desktop layout: render the page wider than the phone so the full ribbon fits (user can pinch-zoom).
+                // Desktop ribbon layout: inside the editor, render the page at a narrower-than-desktop width so
+                // the whole ribbon fits the phone; the user can pinch-zoom. Other pages use the normal phone width.
+                + "var W=560;try{W=AndroidBridge.uiWidth();}catch(e){}"
                 + "if(desktop&&window.top===window){var fixVp=function(){var m=document.querySelector('meta[name=viewport]');"
                 + "if(!m){m=document.createElement('meta');m.name='viewport';(document.head||document.documentElement).appendChild(m);}"
-                + "var c='width=1000, user-scalable=yes, minimum-scale=0.3, maximum-scale=3';"
+                + "var inEditor=location.pathname.indexOf('/editor')===0;"
+                + "var c=inEditor?'width='+W+', user-scalable=yes, minimum-scale=0.3, maximum-scale=3':"
+                + "'width=device-width, initial-scale=1';"
                 + "if(m.content!==c)m.content=c;};fixVp();"
                 + "new MutationObserver(fixVp).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['content']});}"
                 + "function send(name,blob){var mime=blob.type||'application/octet-stream';"

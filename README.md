@@ -119,5 +119,5 @@ The folder `android/` wraps this site in a WebView and bundles everything (site,
 - Build: GitHub → **Actions** → **Build Android APK** → **Run workflow**. Download the artifact `Office-web-debug-apk`.
 - The APK is large (hundreds of MB) because it contains the whole editor.
 - On older phones update **Android System WebView** (Play Store) first; the editor needs a modern WebView.
-- Press the phone's **Menu** key (or open it from the in-app dialog) to switch between the phone layout and the desktop ribbon layout.
+- The editor opens with the **ribbon on top** (tabs with their tools below, like MS Office/WPS). Press the phone's **Menu** key to change the ribbon size (large / medium / small text) or switch to the phone layout.
 - "Download" in the web app opens Android's file saver.

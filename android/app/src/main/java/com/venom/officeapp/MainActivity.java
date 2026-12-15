@@ -79,7 +79,7 @@ public class MainActivity extends Activity {
     }
 
     private boolean desktopMode() {
-        return "desktop".equals(prefs.getString("ui", "mobile"));
+        return "desktop".equals(prefs.getString("ui", "desktop"));
     }
 
     private void setupWebView() {
@@ -210,6 +210,11 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public int uiWidth() {
+            return prefs.getInt("uiw", 560);
+        }
+
+        @JavascriptInterface
         public String uiMode() {
             return desktopMode() ? "desktop" : "mobile";
         }
@@ -265,16 +270,22 @@ public class MainActivity extends Activity {
 
     private void showMenu() {
         final String[] items = {
-                "Mobile layout (tools in bottom panel)",
-                "Desktop ribbon on top (pinch to zoom)",
+                "Ribbon on top - large text (best for small phones)",
+                "Ribbon on top - medium",
+                "Ribbon on top - small text (more tools visible)",
+                "Phone layout (tools in bottom panel)",
                 "Reload",
                 "Home"};
-        new AlertDialog.Builder(this).setTitle("Office")
+        new AlertDialog.Builder(this).setTitle("Office layout")
                 .setItems(items, (d, which) -> {
-                    if (which == 0 || which == 1) {
-                        prefs.edit().putString("ui", which == 0 ? "mobile" : "desktop").apply();
+                    if (which <= 2) {
+                        int[] widths = {480, 560, 720};
+                        prefs.edit().putString("ui", "desktop").putInt("uiw", widths[which]).apply();
                         web.loadUrl(START_URL);
-                    } else if (which == 2) {
+                    } else if (which == 3) {
+                        prefs.edit().putString("ui", "mobile").apply();
+                        web.loadUrl(START_URL);
+                    } else if (which == 4) {
                         web.reload();
                     } else {
                         web.loadUrl(START_URL);
