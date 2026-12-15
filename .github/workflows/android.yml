@@ -35,6 +35,34 @@ jobs:
       - name: Accept Android SDK licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
+      # 0. Make the APK smaller: drop the big sample templates and unused converter copies.
+      #    (Only inside this CI build. The website itself is not changed.)
+      - name: Prune heavy sample files
+        run: |
+          python3 - << 'PY'
+          import json, os
+          LIMIT = 1_500_000  # keep templates up to 1.5 MB
+          items = json.load(open("src/data/templates.json"))
+          keep = []
+          for t in items:
+              f = os.path.join("public/files", t["filename"])
+              if os.path.exists(f) and os.path.getsize(f) <= LIMIT:
+                  keep.append(t)
+              else:
+                  for name in (t["filename"], t.get("preview")):
+                      if name and os.path.exists(os.path.join("public/files", name)):
+                          os.remove(os.path.join("public/files", name))
+          json.dump(keep, open("src/data/templates.json", "w"), indent=2, ensure_ascii=False)
+          used = {t["filename"] for t in keep} | {t.get("preview") for t in keep}
+          for n in os.listdir("public/files"):
+              if n not in used:
+                  os.remove(os.path.join("public/files", n))
+          print("kept templates:", [t["name"] for t in keep])
+          PY
+          # Old non-worker x2t copies: the app loads /x2t-3/ only.
+          rm -rf public/x2t public/x2t-1
+          du -sh public
+
       # 1. Build the website (static output) with the same asset root the Dockerfile uses.
       - name: Build website
         env:
