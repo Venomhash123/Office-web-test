@@ -49,6 +49,7 @@ public class MainActivity extends Activity {
 
     private ValueCallback<Uri[]> fileCallback;
     private File pendingSave;
+    private final java.util.ArrayList<String> errorLog = new java.util.ArrayList<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -151,6 +152,14 @@ public class MainActivity extends Activity {
             @Override
             public boolean onConsoleMessage(ConsoleMessage m) {
                 android.util.Log.d("OfficeWeb", m.message() + " (" + m.sourceId() + ":" + m.lineNumber() + ")");
+                if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR
+                        || m.messageLevel() == ConsoleMessage.MessageLevel.WARNING) {
+                    String src = m.sourceId() == null ? "" : m.sourceId().replaceFirst("^https://[^/]+", "");
+                    synchronized (errorLog) {
+                        errorLog.add(m.messageLevel() + ": " + m.message() + "  [" + src + ":" + m.lineNumber() + "]");
+                        while (errorLog.size() > 150) errorLog.remove(0);
+                    }
+                }
                 return true;
             }
         });
@@ -211,7 +220,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public int uiWidth() {
-            return prefs.getInt("uiw", 560);
+            return prefs.getInt("uiw", 720);
         }
 
         @JavascriptInterface
@@ -275,7 +284,8 @@ public class MainActivity extends Activity {
                 "Ribbon on top - small text (more tools visible)",
                 "Phone layout (tools in bottom panel)",
                 "Reload",
-                "Home"};
+                "Home",
+                "Error log (send to developer)"};
         new AlertDialog.Builder(this).setTitle("Office layout")
                 .setItems(items, (d, which) -> {
                     if (which <= 2) {
@@ -287,10 +297,35 @@ public class MainActivity extends Activity {
                         web.loadUrl(START_URL);
                     } else if (which == 4) {
                         web.reload();
+                    } else if (which == 5) {
+                        showErrorLog();
                     } else {
                         web.loadUrl(START_URL);
                     }
                 }).show();
+    }
+
+    private void showErrorLog() {
+        final StringBuilder sb = new StringBuilder();
+        synchronized (errorLog) {
+            for (String l : errorLog) sb.append(l).append("\n\n");
+        }
+        final String text = sb.length() == 0 ? "(no errors recorded yet)" : sb.toString();
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        android.widget.TextView tv = new android.widget.TextView(this);
+        tv.setText(text);
+        tv.setTextSize(11);
+        tv.setTextIsSelectable(true);
+        tv.setPadding(24, 24, 24, 24);
+        sv.addView(tv);
+        new AlertDialog.Builder(this).setTitle("Error log").setView(sv)
+                .setPositiveButton("Share", (d, w) -> {
+                    Intent i = new Intent(Intent.ACTION_SEND);
+                    i.setType("text/plain");
+                    i.putExtra(Intent.EXTRA_TEXT, text);
+                    startActivity(Intent.createChooser(i, "Share error log"));
+                })
+                .setNegativeButton("Close", null).show();
     }
 
     @Override

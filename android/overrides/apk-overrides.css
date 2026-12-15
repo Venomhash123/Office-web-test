@@ -1,0 +1,22 @@
+/* Extra styles for the editor pages inside the Android app. */
+
+/* Ribbon tabs scroll with a finger swipe (arrows still work). */
+.toolbar .tabs > ul {
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    touch-action: pan-x;
+}
+.toolbar .tabs > ul::-webkit-scrollbar { display: none; width: 0; height: 0; }
+
+/* Bigger touch targets on ribbon tabs. */
+.toolbar .tabs > ul > li > a { padding-left: 14px !important; padding-right: 14px !important; }
+
+/* Dialogs must never be wider than the screen. */
+.asc-window { max-width: 96vw !important; }
+.asc-window .body { overflow-x: auto; }
+.asc-window.modal { max-width: 96vw !important; }
+
+/* No text selection callout while tapping ribbon buttons. */
+.toolbar, .toolbar * { -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }

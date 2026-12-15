@@ -122,6 +122,16 @@ jobs:
               print("decompressed", p, len(data), "->", len(out))
           PY
 
+      # 3b. Phone tweaks for the editor pages (touch-scroll ribbon tabs, dialogs that fit the screen).
+      - name: Inject Android CSS into the editors
+        run: |
+          OUT=dist/client/v${DS_VERSION}-${HASH}
+          cp android/overrides/apk-overrides.css dist/client/apk-overrides.css
+          for f in $(find "$OUT/web-apps/apps" -path '*/main/index*.html'); do
+            sed -i 's#</head>#<link rel="stylesheet" href="/apk-overrides.css"></head>#' "$f"
+            echo "patched $f"
+          done
+
       # 4. Bundle everything into the APK.
       - name: Copy site into the APK
         run: |

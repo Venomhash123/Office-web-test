@@ -345,6 +345,14 @@ export function EditorPage() {
           },
           customization: {
             uiTheme,
+            // Android app: no side strips, their tools live in the ribbon tabs (saves screen width).
+            ...(/OfficeApk\//.test(navigator.userAgent)
+              ? {
+                  leftMenu: false,
+                  rightMenu: false,
+                  layout: { leftMenu: false, rightMenu: false },
+                }
+              : {}),
             features: {
               spellcheck: {
                 change: false,
